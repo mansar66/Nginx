@@ -1,0 +1,103 @@
+## login to Linux server
+
+nano nginx_install.sh  ## created a .sh file
+
+
+#### Paste the below script
+
+#!/bin/bash
+
+set -e
+
+echo "========================================"
+echo " NGINX INSTALL / UPGRADE SCRIPT (UBUNTU)"
+echo "========================================"
+
+# Check current version
+echo ""
+echo "🔍 Checking current Nginx version..."
+if command -v nginx >/dev/null 2>&1; then
+    nginx -v
+else
+    echo "Nginx is NOT installed"
+fi
+
+echo ""
+read -p "Do you want to continue with installation/upgrade? (y/n): " proceed
+[[ "$proceed" != "y" ]] && exit 0
+
+# Detect Ubuntu codename
+CODENAME=$(lsb_release -cs)
+echo "📌 Ubuntu Codename: $CODENAME"
+
+echo ""
+echo "⚙️ Removing old nginx repo if exists..."
+rm -f /etc/apt/sources.list.d/nginx.list
+
+echo ""
+echo "📥 Adding official Nginx repository..."
+
+# Install dependencies
+apt update -y
+apt install -y curl gnupg2 ca-certificates lsb-release ubuntu-keyring
+
+# Add signing key
+curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
+    | tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
+
+# Add repo
+echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] http://nginx.org/packages/ubuntu $CODENAME nginx" \
+    | tee /etc/apt/sources.list.d/nginx.list
+
+echo ""
+echo "📦 Updating package list..."
+apt update -y
+
+echo ""
+echo "📋 Available Nginx versions:"
+apt-cache madison nginx
+
+echo ""
+echo "👉 Enter version to install (example: 1.30.0-1~$CODENAME):"
+read VERSION
+
+echo ""
+echo "⚠️ You selected: $VERSION"
+read -p "Confirm installation? (y/n): " confirm
+[[ "$confirm" != "y" ]] && exit 0
+
+echo ""
+echo "🚀 Installing Nginx version $VERSION..."
+
+apt install -y nginx=$VERSION nginx-common=$VERSION nginx-core=$VERSION || {
+    echo "❌ Failed to install specific version. Trying latest available..."
+    apt install -y nginx
+}
+
+echo ""
+echo "🔧 Enabling and restarting Nginx..."
+systemctl enable nginx
+systemctl restart nginx
+
+echo ""
+echo "✅ Installation complete. Current version:"
+nginx -v
+
+echo ""
+echo "🎉 Done!"
+
+
+
+##################
+
+CTRL + O → (Write Out / Save)
+Press Enter
+CTRL + X → Exit
+
+
+##########################
+
+chmod +x nginx_install.sh
+
+
+sudo ./nginx_install.sh
